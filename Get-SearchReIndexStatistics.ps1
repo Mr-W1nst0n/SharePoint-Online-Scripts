@@ -63,11 +63,17 @@ Try
     }
 
     # ============================================================
-    # AUTHENTICATION
+    # CERT BASED AUTHENTICATION
     # ============================================================
     $CertPassword = ConvertTo-SecureString -String $PnPCertPFXPwd -AsPlainText -Force
     $AdminConnection = Connect-PnPOnline -Url $AdminCenterURL -ClientId $PnPClientId -Tenant "$TenantPrefix.onmicrosoft.com" -CertificatePath $PnPCertPFXPath -CertificatePassword $CertPassword -WarningAction Ignore -ReturnConnection -ErrorAction Stop
     Write-Host "[INF] Tenant connection established: $TenantPrefix" -ForegroundColor 'DarkMagenta'
+
+    # ------------------------------------------------------------
+    # DELEGATED AUTHENTICATION ONCE for Search Crawl Logs
+    # ------------------------------------------------------------
+    $SearchConnection = Connect-PnPOnline -Url $AdminCenterURL -ClientId $PnPClientIdInteractive -Tenant "$TenantPrefix.onmicrosoft.com" -Interactive -ReturnConnection -ErrorAction Stop
+    Write-Host "[INF] Delegated Search Crawl connection established." -ForegroundColor 'DarkMagenta'
 
     # ============================================================
     # SEARCH DATE RANGE
@@ -120,7 +126,7 @@ Try
                 Write-Host "[INF] Processing Site [$siteCounter/$($AssociatedSites.Count)]: $SiteUrl" -ForegroundColor 'DarkYellow'
 
                 # Interactive authentication is retained because # Get-PnPSearchCrawlLog requires delegated access
-                $SiteConnection = Connect-PnPOnline -Url $SiteUrl -ClientId $PnPClientIdInteractive -Tenant "$TenantPrefix.onmicrosoft.com" -Interactive -WarningAction Ignore -ReturnConnection -ErrorAction Stop
+                $SiteConnection = Connect-PnPOnline -Url $SiteUrl -ClientId $PnPClientId -Tenant "$TenantPrefix.onmicrosoft.com" -CertificatePath $PnPCertPFXPath -CertificatePassword $CertPassword -WarningAction Ignore -ReturnConnection -ErrorAction Stop
 
                 # ====================================================
                 # DOCUMENT LIBRARIES
@@ -141,7 +147,7 @@ Try
                         Write-Host "[INF] Processing Library: $LibraryTitle" -ForegroundColor 'Gray'
                         Write-Host "[INF] Library URL: $LibraryAbsoluteUrl" -ForegroundColor 'DarkGray'
 
-                        $CrawlResults = @(Get-PnPSearchCrawlLog -LogLevel 'All' -ContentSource 'Sites' -Filter $LibraryAbsoluteUrl -RowLimit $CrawlRowLimit -StartDate $StartDate -EndDate $EndDate -RawFormat -Connection $SiteConnection -ErrorAction Stop)
+                        $CrawlResults = @(Get-PnPSearchCrawlLog -LogLevel 'All' -ContentSource 'Sites' -Filter $LibraryAbsoluteUrl -RowLimit $CrawlRowLimit -StartDate $StartDate -EndDate $EndDate -RawFormat -Connection $SearchConnection -ErrorAction Stop)
 
                         # ============================================
                         # SEARCH CRAWL STATISTICS
